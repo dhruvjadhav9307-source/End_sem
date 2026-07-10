@@ -1,0 +1,71 @@
+{
+  "experiment": {
+    "name": "ablation_no_identity",
+    "seed": 42,
+    "device": "auto",
+    "output_dir": "results",
+    "checkpoint_dir": "checkpoints",
+    "log_dir": "logs",
+    "amp": false
+  },
+  "dataset": {
+    "name": "summer2winter_yosemite",
+    "root": "datasets/summer2winter_yosemite",
+    "image_size": 64,
+    "num_workers": 0,
+    "batch_size": 2,
+    "augmentation": {
+      "random_crop": true,
+      "horizontal_flip": true
+    },
+    "synthetic_fallback": true,
+    "synthetic_num_train": 24,
+    "synthetic_num_test": 6
+  },
+  "model": {
+    "variant": "cyclegan",
+    "generator": {
+      "input_channels": 3,
+      "output_channels": 3,
+      "base_channels": 16,
+      "n_residual_blocks": 3,
+      "use_reflection_pad": true
+    },
+    "discriminator": {
+      "input_channels": 3,
+      "base_channels": 16,
+      "n_layers": 2
+    },
+    "adain": {
+      "style_dim": 64,
+      "n_style_layers": 3
+    }
+  },
+  "losses": {
+    "gan": "lsgan",
+    "lambda_cycle": 10.0,
+    "lambda_identity": 0.0,
+    "lambda_perceptual": 0.0,
+    "lambda_feature_match": 0.0
+  },
+  "optim": {
+    "lr": 0.0002,
+    "beta1": 0.5,
+    "beta2": 0.999,
+    "n_epochs": 4,
+    "n_epochs_decay": 2,
+    "buffer_size": 20
+  },
+  "logging": {
+    "sample_every": 1,
+    "log_every": 5,
+    "save_every": 3,
+    "keep_last_n": 1
+  },
+  "evaluation": {
+    "compute_fid": true,
+    "compute_lpips": true,
+    "compute_ssim": true,
+    "fid_max_images": 24
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "experiment": "ablation_no_identity",
+  "variant": "cyclegan",
+  "n_images": 6,
+  "fid_ab": {
+    "value": 0.06928461790084839,
+    "mode": "avgpool_fallback"
+  },
+  "fid_ba": {
+    "value": 3.292029857635498,
+    "mode": "avgpool_fallback"
+  },
+  "lpips_cycle_a": {
+    "value": 0.0677967295050621,
+    "mode": "alex"
+  },
+  "lpips_cycle_b": {
+    "value": 0.1268390566110611,
+    "mode": "alex"
+  },
+  "ssim_cycle_a": {
+    "value": 0.6927028298377991,
+    "mode": "torchmetrics"
+  },
+  "ssim_cycle_b": {
+    "value": 0.7396338582038879,
+    "mode": "torchmetrics"
+  },
+  "inference_ms": 22.1500544808805,
+  "peak_mib": 0.0,
+  "param_count_G": 273059,
+  "param_count_D": 0,
+  "notes": {}
+}

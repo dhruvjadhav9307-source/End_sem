@@ -1,0 +1,6 @@
+# Ablation B: CycleGAN + AdaIN generator (style modulation).
+_inherit: demo.yaml
+experiment:
+  name: ablation_adain
+model:
+  variant: cyclegan_adain

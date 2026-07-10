@@ -1,0 +1,67 @@
+# Default configuration for Domain-Style Image Translator.
+# Values here are used unless a run-specific config or CLI flag overrides them.
+
+experiment:
+  name: cyclegan_summer2winter_default
+  seed: 42
+  device: auto            # auto | cuda | cpu
+  output_dir: results
+  checkpoint_dir: checkpoints
+  log_dir: logs
+  amp: true               # mixed-precision (safely ignored on CPU)
+
+dataset:
+  name: summer2winter_yosemite
+  root: datasets/summer2winter_yosemite
+  image_size: 128         # 128 for the short demo, 256 for full runs
+  num_workers: 2
+  batch_size: 2
+  augmentation:
+    random_crop: true
+    horizontal_flip: true
+  synthetic_fallback: true  # generate synthetic images if the real dataset is unreachable
+  synthetic_num_train: 60
+  synthetic_num_test: 12
+
+model:
+  variant: cyclegan       # cyclegan | cyclegan_adain
+  generator:
+    input_channels: 3
+    output_channels: 3
+    base_channels: 32     # 64 for a full run — halved for the demo
+    n_residual_blocks: 6  # 9 in the reference implementation for 256x256
+    use_reflection_pad: true
+  discriminator:
+    input_channels: 3
+    base_channels: 32
+    n_layers: 3           # PatchGAN 70x70 receptive field
+  adain:
+    style_dim: 128
+    n_style_layers: 4     # depth of the style mapping MLP
+
+losses:
+  gan: lsgan              # lsgan (MSE) | vanilla (BCE)
+  lambda_cycle: 10.0
+  lambda_identity: 5.0
+  lambda_perceptual: 0.0  # set >0 to enable VGG perceptual loss
+  lambda_feature_match: 0.0
+
+optim:
+  lr: 0.0002
+  beta1: 0.5
+  beta2: 0.999
+  n_epochs: 12
+  n_epochs_decay: 8       # linear decay to 0 after n_epochs
+  buffer_size: 50         # image replay buffer capacity
+
+logging:
+  sample_every: 1         # epochs between sample dumps
+  log_every: 20           # batches between console log lines
+  save_every: 4           # epochs between checkpoint saves
+  keep_last_n: 2
+
+evaluation:
+  compute_fid: true
+  compute_lpips: true
+  compute_ssim: true
+  fid_max_images: 60      # keep small so demo evals finish fast

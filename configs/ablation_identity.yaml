@@ -1,0 +1,7 @@
+# Ablation A: CycleGAN core (adversarial + cycle) but no identity loss.
+# Inherit the demo config and drop lambda_identity to zero.
+_inherit: demo.yaml
+experiment:
+  name: ablation_no_identity
+losses:
+  lambda_identity: 0.0

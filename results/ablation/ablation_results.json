@@ -1,0 +1,138 @@
+[
+  {
+    "experiment": "ablation_adain",
+    "variant": "cyclegan_adain",
+    "n_images": 6,
+    "fid_ab": {
+      "value": 0.07252278923988342,
+      "mode": "avgpool_fallback"
+    },
+    "fid_ba": {
+      "value": 4.0028395652771,
+      "mode": "avgpool_fallback"
+    },
+    "lpips_cycle_a": {
+      "value": 0.05389237403869629,
+      "mode": "alex"
+    },
+    "lpips_cycle_b": {
+      "value": 0.11927541345357895,
+      "mode": "alex"
+    },
+    "ssim_cycle_a": {
+      "value": 0.6926791071891785,
+      "mode": "torchmetrics"
+    },
+    "ssim_cycle_b": {
+      "value": 0.7384359240531921,
+      "mode": "torchmetrics"
+    },
+    "inference_ms": 23.055037390440702,
+    "peak_mib": 0.0,
+    "param_count_G": 334819,
+    "param_count_D": 0,
+    "notes": {}
+  },
+  {
+    "experiment": "ablation_no_identity",
+    "variant": "cyclegan",
+    "n_images": 6,
+    "fid_ab": {
+      "value": 0.06928461790084839,
+      "mode": "avgpool_fallback"
+    },
+    "fid_ba": {
+      "value": 3.292029857635498,
+      "mode": "avgpool_fallback"
+    },
+    "lpips_cycle_a": {
+      "value": 0.0677967295050621,
+      "mode": "alex"
+    },
+    "lpips_cycle_b": {
+      "value": 0.1268390566110611,
+      "mode": "alex"
+    },
+    "ssim_cycle_a": {
+      "value": 0.6927028298377991,
+      "mode": "torchmetrics"
+    },
+    "ssim_cycle_b": {
+      "value": 0.7396338582038879,
+      "mode": "torchmetrics"
+    },
+    "inference_ms": 22.1500544808805,
+    "peak_mib": 0.0,
+    "param_count_G": 273059,
+    "param_count_D": 0,
+    "notes": {}
+  },
+  {
+    "experiment": "ablation_perceptual",
+    "variant": "cyclegan",
+    "n_images": 6,
+    "fid_ab": {
+      "value": 0.06719233095645905,
+      "mode": "avgpool_fallback"
+    },
+    "fid_ba": {
+      "value": 3.57084059715271,
+      "mode": "avgpool_fallback"
+    },
+    "lpips_cycle_a": {
+      "value": 0.0685948058962822,
+      "mode": "alex"
+    },
+    "lpips_cycle_b": {
+      "value": 0.09724540263414383,
+      "mode": "alex"
+    },
+    "ssim_cycle_a": {
+      "value": 0.6940913200378418,
+      "mode": "torchmetrics"
+    },
+    "ssim_cycle_b": {
+      "value": 0.7234669327735901,
+      "mode": "torchmetrics"
+    },
+    "inference_ms": 9.17732585221529,
+    "peak_mib": 0.0,
+    "param_count_G": 273059,
+    "param_count_D": 0,
+    "notes": {}
+  },
+  {
+    "experiment": "cyclegan_summer2winter_demo",
+    "variant": "cyclegan",
+    "n_images": 6,
+    "fid_ab": {
+      "value": 0.061771370470523834,
+      "mode": "avgpool_fallback"
+    },
+    "fid_ba": {
+      "value": 2.977829933166504,
+      "mode": "avgpool_fallback"
+    },
+    "lpips_cycle_a": {
+      "value": 0.0632162019610405,
+      "mode": "alex"
+    },
+    "lpips_cycle_b": {
+      "value": 0.11505767703056335,
+      "mode": "alex"
+    },
+    "ssim_cycle_a": {
+      "value": 0.7088918089866638,
+      "mode": "torchmetrics"
+    },
+    "ssim_cycle_b": {
+      "value": 0.7373936176300049,
+      "mode": "torchmetrics"
+    },
+    "inference_ms": 87.50424329191446,
+    "peak_mib": 0.0,
+    "param_count_G": 273059,
+    "param_count_D": 0,
+    "notes": {}
+  }
+]

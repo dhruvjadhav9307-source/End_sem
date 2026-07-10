@@ -1,0 +1,34 @@
+{
+  "experiment": "cyclegan_summer2winter_demo",
+  "variant": "cyclegan",
+  "n_images": 6,
+  "fid_ab": {
+    "value": 0.061771370470523834,
+    "mode": "avgpool_fallback"
+  },
+  "fid_ba": {
+    "value": 2.977829933166504,
+    "mode": "avgpool_fallback"
+  },
+  "lpips_cycle_a": {
+    "value": 0.0632162019610405,
+    "mode": "alex"
+  },
+  "lpips_cycle_b": {
+    "value": 0.11505767703056335,
+    "mode": "alex"
+  },
+  "ssim_cycle_a": {
+    "value": 0.7088918089866638,
+    "mode": "torchmetrics"
+  },
+  "ssim_cycle_b": {
+    "value": 0.7373936176300049,
+    "mode": "torchmetrics"
+  },
+  "inference_ms": 87.50424329191446,
+  "peak_mib": 0.0,
+  "param_count_G": 273059,
+  "param_count_D": 0,
+  "notes": {}
+}

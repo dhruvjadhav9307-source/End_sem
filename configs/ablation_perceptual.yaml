@@ -1,0 +1,6 @@
+# Ablation C: CycleGAN + perceptual VGG loss.
+_inherit: demo.yaml
+experiment:
+  name: ablation_perceptual
+losses:
+  lambda_perceptual: 1.0

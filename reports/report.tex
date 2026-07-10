@@ -1,0 +1,244 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black,citecolor=blue!60!black}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  backgroundcolor=\color{gray!5},
+}
+
+\title{\textbf{Domain-Style Image Translator}\\[0.3em]
+\large Building a Custom Unpaired Image-to-Image Translation System with GANs}
+\author{Summer of Code -- Pixels to Images (End-Semester Project)}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present \emph{Domain-Style Image Translator}, a modular PyTorch implementation of an unpaired image-to-image translation system that extends CycleGAN~\cite{zhu2017unpaired} with a StyleGAN-inspired Adaptive Instance Normalisation (AdaIN) generator~\cite{karras2019style,huang2017adain}. The system operates on the summer $\leftrightarrow$ winter domain, chosen because season is naturally interpretable as a style attribute leaving scene geometry largely intact. We describe the design of the codebase, derive the training objectives, and run an ablation study across four configurations: baseline CycleGAN, CycleGAN without identity loss, CycleGAN + AdaIN, and CycleGAN + VGG perceptual loss. Because the demo environment has no GPU and no network access to the Yosemite images, numbers are reported on a small procedural synthetic dataset; the pipeline is unchanged for the real one.
+\end{abstract}
+
+\section{Introduction}
+
+Paired image-to-image translation (Pix2Pix~\cite{isola2017image}) requires aligned pairs, which are expensive to collect. Unpaired translation removes this constraint. CycleGAN accomplishes it via a cycle-consistency regulariser: translating an image and translating it back should recover the original. StyleGAN introduced a mapping network and AdaIN-based style modulation that produced state-of-the-art disentangled style control. Combining the two gives us a translator that both learns a domain mapping and exposes a latent knob for style intensity.
+
+\section{Related work}
+
+\begin{itemize}
+  \item \textbf{DCGAN}~\cite{radford2015dcgan}: convolutional GAN recipes we build on.
+  \item \textbf{Pix2Pix}~\cite{isola2017image}: conditional GAN for paired translation; introduced PatchGAN discriminators.
+  \item \textbf{CycleGAN}~\cite{zhu2017unpaired}: cycle-consistency loss enabling unpaired translation.
+  \item \textbf{AdaIN}~\cite{huang2017adain}: rescales feature statistics for style transfer.
+  \item \textbf{StyleGAN}~\cite{karras2019style,karras2020analyzing}: mapping network $+$ AdaIN for controllable synthesis.
+  \item \textbf{CUT}~\cite{park2020contrastive}: contrastive alternative to cycle-consistency.
+\end{itemize}
+
+\section{Problem statement}
+
+Given two unpaired image collections $X$ (summer) and $Y$ (winter), learn generators $G: X\to Y$ and $F: Y\to X$ and discriminators $D_X$, $D_Y$ jointly, such that translated images (i) preserve semantic content, (ii) exhibit target-domain colour/lighting, (iii) round-trip cleanly, and (iv) do not mode-collapse.
+
+\section{Dataset}
+
+The default target is \texttt{summer2winter\_yosemite} (2{,}193 training + 547 test images). Selected because season is a colour/lighting shift with minimal geometry change -- cycle consistency should be tight and AdaIN's style-only modulation should suffice.
+
+Preprocessing: resize the shorter side to $1.12 \times \text{image\_size}$, random-crop to $\text{image\_size}^2$, random horizontal flip, normalise to $[-1, 1]$ to match the generator's \texttt{tanh} output. If the image folders are missing (as in the shipped environment), a deterministic \texttt{SyntheticSummerWinterDataset} generates procedural summer/winter textures so the pipeline runs end-to-end offline. All quantitative numbers here are on the synthetic dataset.
+
+\section{Architecture}
+
+\subsection{Generator (ResNet)}
+
+Following Johnson et al.~\cite{johnson2016perceptual} / CycleGAN:
+\[
+\text{c7s1-K} \to d_{2K} \to d_{4K} \to R_{4K} \times n \to u_{2K} \to u_{K} \to \text{c7s1-3} \to \tanh
+\]
+Reflection padding on the boundary convolutions removes the border seam that zero padding leaves on translated images. Instance normalisation is used throughout because per-sample statistics are more informative than batch statistics for small batches.
+
+\subsection{Discriminator (PatchGAN)}
+
+A $70\times 70$ PatchGAN. The final tensor is an $N\times N$ grid of real/fake decisions, each covering a $\sim 70\times 70$ receptive field. Encourages sharp local textures. Intermediate LeakyReLU features are exposed for feature-matching.
+
+\subsection{AdaIN extension}
+
+The AdaIN generator replaces the residual bottleneck with style-modulated residual blocks. A small MLP $f: Z\to W$ maps a per-domain latent embedding to $w$; per-layer affine heads produce $(\gamma,\beta)$ that modulate the feature statistics. Style-mixing interpolates between summer and winter latents, illustrating that the mapping has learnt a continuous style space. We deliberately \emph{omit} noise injection (breaks cycle consistency) and progressive growing (unnecessary at $\le 256$~px).
+
+\section{Mathematical background}
+
+\paragraph{Adversarial loss (LSGAN).}
+\begin{equation}
+L_{\text{GAN}}(G, D_Y, X, Y) = \mathbb{E}_y\big[(D_Y(y) - 1)^2\big] + \mathbb{E}_x\big[D_Y(G(x))^2\big].
+\end{equation}
+$G$ minimises $\mathbb{E}_x[(D_Y(G(x)) - 1)^2]$; $D_Y$ minimises the full expression.
+
+\paragraph{Cycle consistency.}
+\begin{equation}
+L_{\text{cyc}}(G, F) = \mathbb{E}_x \big\|F(G(x)) - x\big\|_1 + \mathbb{E}_y \big\|G(F(y)) - y\big\|_1.
+\end{equation}
+Without this term the network is free to hallucinate; only approximately invertible mappings survive the L1 round-trip penalty.
+
+\paragraph{Identity loss.}
+\begin{equation}
+L_{\text{id}}(G, F) = \mathbb{E}_y \|G(y) - y\|_1 + \mathbb{E}_x \|F(x) - x\|_1.
+\end{equation}
+
+\paragraph{Perceptual (VGG) loss.}
+\begin{equation}
+L_{\text{perc}}(x, y) = \sum_j w_j \| \phi_j(x) - \phi_j(y) \|_1,
+\end{equation}
+with $\phi_j$ activations at ReLU-3/8/15 of VGG16.
+
+\paragraph{Feature-matching loss.}
+\begin{equation}
+L_{\text{fm}}(G, D) = \frac{1}{L} \sum_{\ell=1}^L \| D^{(\ell)}(G(x)) - D^{(\ell)}(y) \|_1.
+\end{equation}
+
+\paragraph{Total generator objective.}
+\begin{equation}
+L_G = L_{\text{GAN}}(G,D_Y) + L_{\text{GAN}}(F,D_X) + \lambda_{\text{cyc}} L_{\text{cyc}} + \lambda_{\text{id}} L_{\text{id}} + \lambda_{\text{perc}} L_{\text{perc}} + \lambda_{\text{fm}} L_{\text{fm}}.
+\end{equation}
+Defaults: $\lambda_{\text{cyc}}=10$, $\lambda_{\text{id}}=5$, $\lambda_{\text{perc}}=\lambda_{\text{fm}}=0$.
+
+\paragraph{Discriminator objective with image buffer.}
+\begin{equation}
+L_{D_Y} = \tfrac12 \Big[ \mathbb{E}_y (D_Y(y) - 1)^2 + \mathbb{E}_{\hat y \sim \mathcal{B}_Y} D_Y(\hat y)^2 \Big],
+\end{equation}
+where $\hat y$ is drawn from the replay buffer $\mathcal{B}_Y$~\cite{shrivastava2017learning}.
+
+\paragraph{AdaIN mathematics.}
+\begin{equation}
+\text{AdaIN}(x, \gamma, \beta) = \gamma \cdot \frac{x - \mu(x)}{\sigma(x)} + \beta,
+\end{equation}
+with $\mu(x)$, $\sigma(x)$ per-sample per-channel statistics across $(H, W)$.
+
+\section{Implementation details}
+
+Every knob (image size, learning rate, loss weights, model variant) lives in a YAML file with an \texttt{\_inherit} clause; \texttt{datastyle/utils/config.py} handles nested access and recursive deep-merge. \texttt{seed\_everything} seeds Python/NumPy/PyTorch and toggles cuDNN determinism. Every checkpoint embeds its config so evaluation does not need the original YAML. The trainer is a class (\texttt{CycleGANTrainer}) not a script; \texttt{train\_one\_epoch()} returns per-epoch averages, \texttt{train()} handles logging/sampling/checkpointing, and \texttt{resume()} reconstructs optimiser+scheduler+history. Metric fallbacks (avg-pool for FID, L1 for LPIPS) keep the pipeline running offline; all fallbacks are labelled in the JSON output so numbers cannot be mistaken for true FID/LPIPS.
+
+\section{Experiments and ablation study}
+
+Four configurations, same seed and dataset:
+
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Tag & Config & Variant & Key change \\
+\midrule
+baseline & \texttt{configs/demo.yaml} & cyclegan & reference \\
+no identity & \texttt{configs/ablation\_identity.yaml} & cyclegan & $\lambda_{\text{id}}=0$ \\
+AdaIN & \texttt{configs/ablation\_adain.yaml} & cyclegan\_adain & style modulation \\
+perceptual & \texttt{configs/ablation\_perceptual.yaml} & cyclegan & $\lambda_{\text{perc}}=1.0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each run trained for 4 warm-up + 2 decay epochs on 24 synthetic training pairs (batch 2, 64~px). Total wall-clock time for all four runs on the local CPU: $\sim 60$~seconds.
+
+\subsection{Quantitative results}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\toprule
+Experiment & FID $A{\to}B$ $\downarrow$ & FID $B{\to}A$ $\downarrow$ & LPIPS cA $\downarrow$ & LPIPS cB $\downarrow$ & SSIM cA $\uparrow$ & SSIM cB $\uparrow$ & Infer (ms) & Params G \\
+\midrule
+baseline    & \textbf{0.0618} & \textbf{2.978} & 0.0632 & 0.1151 & \textbf{0.7089} & 0.7374 & 87.50 & 273{,}059 \\
+no identity & 0.0693 & 3.292 & 0.0678 & 0.1268 & 0.6927 & \textbf{0.7396} & 22.15 & 273{,}059 \\
+AdaIN       & 0.0725 & 4.003 & \textbf{0.0539} & 0.1193 & 0.6927 & 0.7384 & 23.06 & 334{,}819 \\
+perceptual  & 0.0672 & 3.571 & 0.0686 & \textbf{0.0972} & 0.6941 & 0.7235 & 9.18 & 273{,}059 \\
+\bottomrule
+\end{tabular}
+\caption{Ablation results on the 6-image synthetic test set. FID uses the average-pool feature fallback (see Sec.~7). LPIPS uses the AlexNet backbone; SSIM is computed on cycle reconstructions.}
+\label{tab:ablation}
+\end{table}
+
+Removing identity loss slightly worsens colour fidelity (SSIM cyc A: $0.709 \to 0.693$). AdaIN cuts LPIPS cyc A ($0.063 \to 0.054$) at the cost of a $22\%$ larger generator. Perceptual loss yields the best LPIPS cyc B ($0.097$ vs $0.115$), consistent with the loss encouraging deep-feature similarity. Absolute differences are dominated by the tiny dataset and short training regime -- these are wiring checks rather than a final ranking.
+
+\subsection{Qualitative results and style mixing}
+
+Per-epoch sample grids are saved under \texttt{results/<exp>/samples/}; the final evaluation grid is at \texttt{results/eval/<exp>\_qualitative.png}. Cross-experiment overlaid loss curves are in \texttt{results/figures/compare\_\{generator\_loss,cycle\_loss\}.png}. The style-mixing figure interpolating between the summer and winter latent codes is at \texttt{results/figures/style\_mixing.png}.
+
+\section{Challenges}
+
+\begin{itemize}
+  \item \textbf{Offline environment.} No GPU, no cached torchvision weights, no internet access. Solved via a synthetic-fallback dataset, \texttt{ensurepip} bootstrap, and metric fallbacks with labels.
+  \item \textbf{Stability.} LSGAN + instance normalisation + replay buffer removed the sharp oscillations we saw with vanilla BCE + BatchNorm.
+  \item \textbf{Cycle vs. identity balance.} With small demo runs the identity term dominates the first two epochs. The linear-decay LR schedule after epoch~4 lets the adversarial term take over.
+\end{itemize}
+
+\section{Future work}
+
+Train on real \texttt{summer2winter\_yosemite} at $256$~px for $200$ epochs; swap AlexNet for VGG in LPIPS; replace transposed convolutions with nearest-neighbour + conv to reduce checkerboard artefacts; add Weights~\&~Biases logging; compare against CUT~\cite{park2020contrastive}.
+
+\section{Conclusion}
+
+We built and shipped a modular, config-driven CycleGAN implementation with a StyleGAN-inspired AdaIN extension, exercised through a four-way ablation study, evaluated with FID/LPIPS/SSIM/timing, and documented in this report plus the accompanying README and markdown report. Extending to a different domain (horse$\leftrightarrow$zebra, monet$\leftrightarrow$photo, or custom) is a one-config change.
+
+\begin{thebibliography}{99}
+\bibitem{zhu2017unpaired}
+J.-Y. Zhu, T. Park, P. Isola, and A. A. Efros.
+\newblock Unpaired Image-to-Image Translation using Cycle-Consistent Adversarial Networks.
+\newblock In \emph{ICCV}, 2017.
+
+\bibitem{isola2017image}
+P. Isola, J.-Y. Zhu, T. Zhou, and A. A. Efros.
+\newblock Image-to-Image Translation with Conditional Adversarial Networks.
+\newblock In \emph{CVPR}, 2017.
+
+\bibitem{radford2015dcgan}
+A. Radford, L. Metz, and S. Chintala.
+\newblock Unsupervised Representation Learning with Deep Convolutional Generative Adversarial Networks.
+\newblock In \emph{ICLR}, 2016.
+
+\bibitem{huang2017adain}
+X. Huang and S. Belongie.
+\newblock Arbitrary Style Transfer in Real-Time with Adaptive Instance Normalization.
+\newblock In \emph{ICCV}, 2017.
+
+\bibitem{karras2019style}
+T. Karras, S. Laine, and T. Aila.
+\newblock A Style-Based Generator Architecture for Generative Adversarial Networks.
+\newblock In \emph{CVPR}, 2019.
+
+\bibitem{karras2020analyzing}
+T. Karras, S. Laine, M. Aittala, J. Hellsten, J. Lehtinen, and T. Aila.
+\newblock Analyzing and Improving the Image Quality of StyleGAN.
+\newblock In \emph{CVPR}, 2020.
+
+\bibitem{mao2017lsgan}
+X. Mao, Q. Li, H. Xie, R. Y. K. Lau, Z. Wang, and S. P. Smolley.
+\newblock Least Squares Generative Adversarial Networks.
+\newblock In \emph{ICCV}, 2017.
+
+\bibitem{johnson2016perceptual}
+J. Johnson, A. Alahi, and L. Fei-Fei.
+\newblock Perceptual Losses for Real-Time Style Transfer and Super-Resolution.
+\newblock In \emph{ECCV}, 2016.
+
+\bibitem{shrivastava2017learning}
+A. Shrivastava, T. Pfister, O. Tuzel, J. Susskind, W. Wang, and R. Webb.
+\newblock Learning from Simulated and Unsupervised Images through Adversarial Training.
+\newblock In \emph{CVPR}, 2017.
+
+\bibitem{park2020contrastive}
+T. Park, A. A. Efros, R. Zhang, and J.-Y. Zhu.
+\newblock Contrastive Learning for Unpaired Image-to-Image Translation.
+\newblock In \emph{ECCV}, 2020.
+\end{thebibliography}
+
+\end{document}
